@@ -28,10 +28,10 @@ jobs:
           # stop before the job's timeout-minutes, keeping the report of the cases that ran
           time-limit: 15
           player: libvlc
-          set: starter   # 10 cases; or case ids and prefixes (testsrc.com/cases), or all with a company token
-          # This demo only: libvlc 3.0.x really fails 3 of the starter cases (the last beep of an Opus file, the last
-          # frame of HLS), so the job reports them in its summary without failing. In your repo, leave this
-          # out: a failing case should fail the job.
+          set: starter   # 20 cases for libvlc; or case ids and prefixes (testsrc.com/cases), or all with a company token
+          # This demo only: Ubuntu 24.04's libvlc 3.0.20 really fails 11 of its starter cases (last frames never
+          # shown, audio out of sync, an Opus file stopped early), so the job reports them in its summary without
+          # failing. In your repo, leave this out, or list the failures you accept as expected in testsrc.lock.
           report-only: true
       - uses: actions/upload-artifact@v4
         if: always()
