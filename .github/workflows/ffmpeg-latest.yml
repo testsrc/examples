@@ -1,0 +1,45 @@
+# The same checks as ffmpeg.yml, on the newest FFmpeg release instead of Ubuntu 24.04's 6.1.1: a static build of the
+# 9.1 release branch from BtbN/FFmpeg-Builds (the Linux builds ffmpeg.org links to), pinned by its release tag and
+# SHA-256. The month-end builds stay published; to move on, take the newest month-end autobuild-* release's
+# ffmpeg-n<version>-…-linux64-gpl-<version>.tar.xz and its line in checksums.sha256.
+# Both jobs report as player ffmpeg, so the dashboard shows them on one line, side by side per FFmpeg version.
+name: ffmpeg (newest release)
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule: [{ cron: "0 4 * * 1" }]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ffmpeg-latest-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  FFMPEG_RELEASE: autobuild-2026-11-30-12-45
+  FFMPEG_FILE: ffmpeg-n9.1-7-gb19b76de55-linux64-gpl-9.1.tar.xz
+  FFMPEG_SHA256: 1baa4ab43583a6c9882e7c7e61ed3bf16f8f09254c9a4265d616c30fe1fdf173
+jobs:
+  testsrc:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install FFmpeg 9.1 (static build, checked against its SHA-256)
+        run: |
+          mkdir -p "$RUNNER_TEMP/ffmpeg" && cd "$RUNNER_TEMP/ffmpeg"
+          curl -fsSL --retry 3 -o ffmpeg.tar.xz "https://github.com/BtbN/FFmpeg-Builds/releases/download/$FFMPEG_RELEASE/$FFMPEG_FILE"
+          echo "$FFMPEG_SHA256  ffmpeg.tar.xz" | sha256sum -c -
+          tar -xf ffmpeg.tar.xz --strip-components=1
+          echo "$RUNNER_TEMP/ffmpeg/bin" >> "$GITHUB_PATH"
+      - run: ffmpeg -version | head -1
+      - uses: testsrc/run@v1
+        with:
+          token: ${{ secrets.TESTSRC_TOKEN }}
+          time-limit: 15
+          player: ffmpeg
+          set: starter
+          lock: testsrc-ffmpeg.lock
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: testsrc-ffmpeg-latest, path: testsrc-results/ }
