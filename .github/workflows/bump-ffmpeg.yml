@@ -1,0 +1,47 @@
+# Keeps ffmpeg-latest.yml on the newest FFmpeg release: every Tuesday, .github/scripts/bump-ffmpeg.sh looks at
+# BtbN/FFmpeg-Builds' newest month-end build and, when it has a newer FFmpeg, opens a pull request with the new tag,
+# file and SHA-256, and runs ffmpeg-latest on it. A patch release (9.1 to 9.1.1) merges itself once that run passes,
+# if main requires its check; a new minor or major release waits for a person.
+name: bump ffmpeg
+on:
+  schedule: [{ cron: "0 6 * * 2" }]
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+concurrency: { group: bump-ffmpeg }
+jobs:
+  bump:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: bump
+        run: .github/scripts/bump-ffmpeg.sh | tee -a "$GITHUB_STEP_SUMMARY" | tr ' ' '\n' >> "$GITHUB_OUTPUT"
+      - if: steps.bump.outputs.kind != 'none'
+        env:
+          NEW: ${{ steps.bump.outputs.version }}
+          OLD: ${{ steps.bump.outputs.old }}
+          KIND: ${{ steps.bump.outputs.kind }}
+        run: |
+          branch="agent/ffmpeg-$NEW"
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then echo "$branch exists: proposed already."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git commit -qam "ffmpeg-latest: FFmpeg $OLD to $NEW"
+          git push -q origin "$branch"
+          url=$(gh pr create --head "$branch" --base main --title "ffmpeg-latest: FFmpeg $NEW" \
+            --body "The newest month-end build of BtbN/FFmpeg-Builds has FFmpeg $NEW (was $OLD; a $KIND update). ffmpeg-latest runs on this branch: the job summary and the dashboard show how $NEW plays.")
+          # a pull request opened with this token starts no workflow by itself
+          gh workflow run ffmpeg-latest.yml --ref "$branch"
+          required=$(gh api "repos/${{ github.repository }}/rules/branches/main" \
+            -q '[.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context] | index("testsrc") != null' 2>/dev/null || echo false)
+          if [ "$KIND" = patch ] && [ "$required" = true ]; then
+            gh pr merge "$url" --auto --rebase
+          else
+            gh pr comment "$url" --body "Waits for a person: $([ "$KIND" = patch ] && echo "main doesn't require the testsrc check, so auto-merge would merge untested" || echo "a $KIND update, check the run first")."
+          fi
