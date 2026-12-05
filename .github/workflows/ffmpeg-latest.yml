@@ -1,7 +1,6 @@
 # The same checks as ffmpeg.yml, on the newest FFmpeg release instead of Ubuntu 24.04's 6.1.1: a static build of the
 # 9.1 release branch from BtbN/FFmpeg-Builds (the Linux builds ffmpeg.org links to), pinned by its release tag and
-# SHA-256. The month-end builds stay published; to move on, take the newest month-end autobuild-* release's
-# ffmpeg-n<version>-…-linux64-gpl-<version>.tar.xz and its line in checksums.sha256.
+# SHA-256. The month-end builds stay published; bump-ffmpeg.yml moves these three values to the newest one every week.
 # Both jobs report as player ffmpeg, so the dashboard shows them on one line, side by side per FFmpeg version.
 name: ffmpeg (newest release)
 on:
