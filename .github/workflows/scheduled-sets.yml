@@ -1,0 +1,60 @@
+# Different sets of cases at different rhythms, in one workflow: the starter set on pull requests, set A twice a week,
+# set B weekly, and every case monthly on your own runner. Copy to .github/workflows/testsrc.yml and add a repository
+# secret TESTSRC_TOKEN (a token from https://testsrc.com/account). More: https://testsrc.com/docs/customise
+#
+# Each cron line is a different string, and github.event.schedule holds the one that started the run: the `if:` of
+# each job and the `set:` expression below compare against it, so keep them identical to the cron lines.
+# Schedules are UTC, and only the default branch runs them. GitHub may delay or drop a scheduled run at busy times,
+# and disables the schedules of a public repository after 60 days without activity.
+name: scheduled-sets
+on:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * 1,4"   # Monday and Thursday, 03:17 UTC: set A
+    - cron: "17 3 * * 0"     # Sunday, 03:17 UTC: set B
+    - cron: "43 1 1 * *"     # the 1st of the month, 01:43 UTC: every case
+permissions:
+  contents: read
+concurrency:
+  group: scheduled-sets-${{ github.ref }}-${{ github.event.schedule }}
+  cancel-in-progress: true
+env:
+  # GitHub's hosted runners take at most 30 cases and 2 GB a job
+  SET_A: starter edge/ts-pcr-wrap.ts edge/mkv-no-cues.mkv edge/low-fps-10.mp4
+  SET_B: hls/abr-ladder.m3u8 channels/5.1.mp4 edge/av1-hdr10.mkv edge/hevc-yuv422.mp4
+jobs:
+  quick:                      # pull requests, set A and set B
+    if: github.event.schedule != '43 1 1 * *'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - uses: testsrc/run@v1
+        with:
+          token: ${{ secrets.TESTSRC_TOKEN }}
+          time-limit: 15
+          player: ffmpeg
+          # Sunday's string: set B. A pull request: starter. Anything else (Monday and Thursday, or by hand): set A.
+          set: ${{ github.event.schedule == '17 3 * * 0' && env.SET_B || github.event_name == 'pull_request' && 'starter' || env.SET_A }}
+          lock: testsrc-ffmpeg.lock
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: testsrc-sets, path: testsrc-results/ }
+  full:                       # the monthly run only, on a runner you host: `all` is refused on GitHub's
+    # The second condition only keeps this examples repository from waiting for a runner it doesn't have: delete it in your copy.
+    if: github.event.schedule == '43 1 1 * *' && github.repository != 'testsrc/examples'
+    runs-on: [self-hosted, linux, x64]
+    timeout-minutes: 720
+    steps:
+      - uses: actions/checkout@v4
+      # ffmpeg and ffprobe on the runner's PATH: the build your player ships
+      - uses: testsrc/run@v1
+        with:
+          token: ${{ secrets.TESTSRC_TOKEN }}
+          time-limit: 700
+          player: ffmpeg
+          set: all
+          lock: testsrc-ffmpeg.lock
