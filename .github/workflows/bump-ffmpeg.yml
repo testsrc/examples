@@ -1,7 +1,6 @@
 # Keeps ffmpeg-latest.yml on the newest FFmpeg release: every Tuesday, .github/scripts/bump-ffmpeg.sh looks at
 # BtbN/FFmpeg-Builds' newest month-end build and, when it has a newer FFmpeg, opens a pull request with the new tag,
-# file and SHA-256, and runs ffmpeg-latest on it. A patch release (9.1 to 9.1.1) merges itself once that run passes,
-# if main requires its check; a new minor or major release waits for a person.
+# file and SHA-256, and runs ffmpeg-latest on it. Nothing merges by itself: a person reads the run and merges.
 name: bump ffmpeg
 on:
   schedule: [{ cron: "0 6 * * 2" }]
@@ -38,10 +37,4 @@ jobs:
             --body "The newest month-end build of BtbN/FFmpeg-Builds has FFmpeg $NEW (was $OLD; a $KIND update). ffmpeg-latest runs on this branch: the job summary and the dashboard show how $NEW plays.")
           # a pull request opened with this token starts no workflow by itself
           gh workflow run ffmpeg-latest.yml --ref "$branch"
-          required=$(gh api "repos/${{ github.repository }}/rules/branches/main" \
-            -q '[.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context] | index("testsrc") != null' 2>/dev/null || echo false)
-          if [ "$KIND" = patch ] && [ "$required" = true ]; then
-            gh pr merge "$url" --auto --rebase
-          else
-            gh pr comment "$url" --body "Waits for a person: $([ "$KIND" = patch ] && echo "main doesn't require the testsrc check, so auto-merge would merge untested" || echo "a $KIND update, check the run first")."
-          fi
+          gh pr comment "$url" --body "A $KIND update. Waits for a review: check the ffmpeg-latest run on this branch, then merge."
