@@ -94,8 +94,8 @@ what changed since the last run, and a `testsrc.lock` edit for the failures you 
   the 1st of the month on a self-hosted runner. Schedules are UTC, only the default branch runs them, and GitHub may
   delay or drop one at busy times.
 
-**Caching.** In a private repository the action caches each case's files with `actions/cache`, keyed by snapshot and
-set, so a second run downloads nothing: on GitHub's hosted runners a warm run of 30 cases took about 45 seconds
+**Caching.** In a private repository the action caches each case's files with `actions/cache`, keyed by snapshot, set and `exclude`,
+so a second run downloads nothing: on GitHub's hosted runners a warm run of 30 cases took about 45 seconds
 against about 2 minutes cold. In a public repository like this one nothing is cached (anyone's pull request can
 restore a public repository's cache), and each case's files are deleted once played. GitHub keeps 10 GB of cache per
 repository and evicts an entry not used for 7 days. All the settings, with where each lives:
