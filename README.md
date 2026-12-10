@@ -38,6 +38,7 @@ repo pins the snapshot of files, so every run plays the same bytes.
 | [`ffmpeg.yml`](.github/workflows/ffmpeg.yml) | A player built on FFmpeg | The same, through `ffmpeg` and `ffprobe` |
 | [`ffmpeg-latest.yml`](.github/workflows/ffmpeg-latest.yml) | The same, on the newest FFmpeg release | As `ffmpeg.yml` |
 | [`your-player.yml`](.github/workflows/your-player.yml) | Any player with a command line | What the process does: exit code, crash, hang, time |
+| [`scheduled-sets.yml`](.github/workflows/scheduled-sets.yml) | Different sets on different days | As `ffmpeg.yml`: the starter set on pull requests, two sets on a schedule, every case monthly on your own runner |
 
 Each runs the `starter` cases, a few minutes of playback: 10 general cases plus, for libvlc and FFmpeg, the ones
 that engine most often gets wrong. GStreamer and mpv work the same way (`player: gstreamer`, `player: mpv`): see the
@@ -87,6 +88,18 @@ what changed since the last run, and a `testsrc.lock` edit for the failures you 
 - **`libvlc.yml`: report without failing.** It runs with `report-only: true`, so failures show in the job summary
   but the job passes. Useful while you triage a first run; in your repo, leave it out once you've moved the failures
   you accept to the lock file's `expected` list.
+
+- **`scheduled-sets.yml`: choose the set from the schedule.** Several `cron` lines in one workflow, and the set picked
+  from `github.event.schedule`: starter on pull requests, set A on Monday and Thursday, set B on Sunday, every case on
+  the 1st of the month on a self-hosted runner. Schedules are UTC, only the default branch runs them, and GitHub may
+  delay or drop one at busy times.
+
+**Caching.** In a private repository the action caches each case's files with `actions/cache`, keyed by snapshot and
+set, so a second run downloads nothing: on GitHub's hosted runners a warm run of 30 cases took about 45 seconds
+against about 2 minutes cold. In a public repository like this one nothing is cached (anyone's pull request can
+restore a public repository's cache), and each case's files are deleted once played. GitHub keeps 10 GB of cache per
+repository and evicts an entry not used for 7 days. All the settings, with where each lives:
+[testsrc.com/docs/customise](https://testsrc.com/docs/customise).
 
 Every job stops after 15 minutes (`time-limit: 15`) and keeps the report of the cases it played. The workflows run
 on pushes to `main`, on pull requests and every Monday.
